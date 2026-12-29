@@ -9,6 +9,24 @@ function esc(v) {
   return String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 }
 
+/** Viết hoa chữ cái đầu mỗi từ ("nguyễn văn an" → "Nguyễn Văn An"), giữ nguyên các chữ còn lại */
+function capWords(v) {
+  return String(v ?? '').replace(/(^|[\s(\-])(\p{L})/gu, (m, a, b) => a + b.toLocaleUpperCase('vi'));
+}
+// Ô có data-cap: tự viết hoa khi gõ (đợi gõ xong dấu tiếng Việt), giữ vị trí con trỏ
+(() => {
+  const fix = el => {
+    const v = capWords(el.value);
+    if (v === el.value || v.length !== el.value.length) return;
+    const a = el.selectionStart, b = el.selectionEnd;
+    el.value = v;
+    try { el.setSelectionRange(a, b); } catch (e) { /* bỏ qua */ }
+  };
+  document.addEventListener('input', e => { if (e.target.matches && e.target.matches('input[data-cap]') && !e.isComposing) fix(e.target); });
+  document.addEventListener('compositionend', e => { if (e.target.matches && e.target.matches('input[data-cap]')) fix(e.target); });
+  document.addEventListener('focusout', e => { if (e.target.matches && e.target.matches('input[data-cap]')) fix(e.target); });
+})();
+
 /* ---------- Tiền ---------- */
 function money(n) { return Math.round(Number(n) || 0).toLocaleString('vi-VN') + ' ₫'; }
 function moneyShort(n) {

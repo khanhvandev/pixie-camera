@@ -132,8 +132,23 @@ document.addEventListener('click', e => {
 
 // Điện thoại: khi bàn phím mở (đang gõ vào ô nhập) thì ẩn menu dưới, gõ xong hiện lại
 (() => {
-  const isText = el => el && (el.tagName === 'TEXTAREA' || el.tagName === 'SELECT' || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'button', 'submit', 'file', 'range', 'color'].includes(el.type)));
+  // Ô ngày/giờ và ô chọn mở bánh xe chọn chứ không mở bàn phím; iPhone còn giữ focus sau khi chọn xong,
+  // nên không tính chúng (trước đây làm thanh nút Lưu bị ẩn luôn khi sửa ngày giờ).
+  const NO_KB = ['checkbox', 'radio', 'button', 'submit', 'file', 'range', 'color', 'date', 'datetime-local', 'time', 'month', 'week'];
+  const isText = el => el && (el.tagName === 'TEXTAREA' || (el.tagName === 'INPUT' && !NO_KB.includes(el.type)));
+  const vv = window.visualViewport;
+  let fullH = vv ? vv.height : 0;
+  addEventListener('orientationchange', () => { fullH = 0; setTimeout(update, 500); });
+  const update = () => {
+    const typing = isText(document.activeElement) && matchMedia('(max-width: 900px)').matches;
+    // có visualViewport thì chỉ ẩn khi bàn phím thật sự chiếm chỗ trên màn hình
+    // (so với chiều cao lớn nhất đã thấy – đúng cả iPhone lẫn Android)
+    if (vv) fullH = Math.max(fullH, vv.height);
+    const kbShown = !vv || vv.height < fullH - 120;
+    document.body.classList.toggle('kb-open', typing && kbShown);
+  };
   let t;
-  document.addEventListener('focusin', e => { if (isText(e.target) && matchMedia('(max-width: 900px)').matches) { clearTimeout(t); document.body.classList.add('kb-open'); } });
-  document.addEventListener('focusout', () => { t = setTimeout(() => { if (!isText(document.activeElement)) document.body.classList.remove('kb-open'); }, 120); });
+  document.addEventListener('focusin', () => { clearTimeout(t); update(); setTimeout(update, 400); });
+  document.addEventListener('focusout', () => { clearTimeout(t); t = setTimeout(update, 120); });
+  if (vv) vv.addEventListener('resize', update);
 })();

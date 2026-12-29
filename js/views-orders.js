@@ -117,7 +117,7 @@ async function viewOrderForm(id, q = {}) {
       <div class="col">
         <section class="card">
           <div class="row2">
-            <input id="cName" list="custList" value="${esc(o.customerName)}" autocomplete="off" placeholder="Tên khách *" aria-label="Tên khách (bắt buộc)" required>
+            <input id="cName" list="custList" value="${esc(o.customerName)}" autocomplete="off" autocapitalize="words" data-cap placeholder="Tên khách *" aria-label="Tên khách (bắt buộc)" required>
             <input id="cPhone" type="tel" value="${esc(o.customerPhone)}" placeholder="Số điện thoại" aria-label="Số điện thoại">
           </div>
           <datalist id="custList">${customers.map(c => `<option value="${esc(c.name)}">${esc(c.phone || '')}</option>`).join('')}</datalist>
@@ -170,9 +170,9 @@ async function viewOrderForm(id, q = {}) {
     </div>
     <div class="footer-bar">
       <div id="totals"></div>
-      <div class="row">${locked ? `
-        <a class="btn" href="#/orders/${encodeURIComponent(o.id)}">Huỷ bỏ</a>
-        <button class="btn primary" id="btnSaveLocked">Lưu thay đổi</button>` : `
+      <div class="row">${id ? `
+        <a class="btn" href="#/orders/${encodeURIComponent(o.id)}">Huỷ</a>` : ''}${locked || o.status === 'confirmed' ? `
+        <button class="btn primary" id="${locked ? 'btnSaveLocked' : 'btnSaveConfirmed'}">Lưu thay đổi</button>` : `
         <button class="btn" id="btnDraft">Lưu nháp</button>
         <button class="btn primary" id="btnConfirm">Đặt lịch</button>`}
       </div>
@@ -185,7 +185,7 @@ async function viewOrderForm(id, q = {}) {
 
   /* ---- đọc dữ liệu từ form ---- */
   const readBasics = () => {
-    o.customerName = $('#cName').value.trim();
+    o.customerName = capWords($('#cName').value.trim());
     o.customerPhone = normPhone($('#cPhone').value);
     o.startAt = fromInputDT($('#tStart').value);
     o.endAt = fromInputDT($('#tEnd').value);
@@ -388,7 +388,7 @@ async function viewOrderForm(id, q = {}) {
   });
 
   $('#cName').addEventListener('input', e => e.target.classList.remove('invalid'));
-  const save = async action => {
+  const save = async (action, opts = {}) => {
     await drawItems();
     const nameEl = $('#cName');
     if (!nameEl.value.trim()) { nameEl.classList.add('invalid'); nameEl.focus(); return toast('Chưa nhập tên khách.', 'err'); }
@@ -402,7 +402,7 @@ async function viewOrderForm(id, q = {}) {
     }
     await checkBl();
     if (bl.byPhone.length && !(await confirmBox(`SĐT này nằm trong Blacklist (${BL_LEVEL[bl.byPhone[0].level] || 'Chú ý'}: ${bl.byPhone[0].name || ''}). Vẫn lưu đơn?`, { okText: 'Vẫn lưu', danger: true }))) return;
-    if (action === 'confirmed' && !(await previewConfirm())) return;
+    if (action === 'confirmed' && !opts.quiet && !(await previewConfirm())) return;
 
     o.customerId = await upsertCustomer(o.customerName, o.customerPhone);
     o.status = action;
@@ -418,8 +418,8 @@ async function viewOrderForm(id, q = {}) {
     } else {
       await db.orders.put(o);
     }
-    toast({ draft: 'Đã lưu nháp', confirmed: 'Đã đặt lịch' }[action]);
-    location.hash = '#/orders/' + o.id + (action === 'confirmed' ? '?created=1' : '');
+    toast(opts.quiet ? 'Đã lưu thay đổi' : { draft: 'Đã lưu nháp', confirmed: 'Đã đặt lịch' }[action]);
+    location.hash = '#/orders/' + o.id + (action === 'confirmed' && !opts.quiet ? '?created=1' : '');
   };
   if (locked) {
     $('#btnSaveLocked').onclick = async () => {
@@ -448,6 +448,8 @@ async function viewOrderForm(id, q = {}) {
       toast('Đã lưu thay đổi');
       location.hash = '#/orders/' + encodeURIComponent(o.id);
     };
+  } else if ($('#btnSaveConfirmed')) {
+    $('#btnSaveConfirmed').onclick = () => save('confirmed', { quiet: true });
   } else {
     $('#btnDraft').onclick = () => save('draft');
     $('#btnConfirm').onclick = () => save('confirmed');
@@ -471,10 +473,10 @@ async function viewOrderDetail(id, q = {}) {
 
   const btn = (label, href, cls = '') => `<a class="btn ${cls}" href="${href}">${label}</a>`;
   const actions = [];
-  if (['draft', 'held', 'expired'].includes(st)) actions.push(btn(st === 'draft' ? 'Sửa / đặt lịch' : 'Sửa / chốt đơn', `#/orders/${o.id}/edit`, 'primary'));
+  if (['draft', 'held', 'expired'].includes(st)) actions.push(btn('Sửa đơn', `#/orders/${o.id}/edit`, 'primary'));
   if (st === 'confirmed') {
     actions.push(btn('Giao đồ cho khách', `#/orders/${o.id}/handover`, 'primary'));
-    actions.push(btn('Sửa', `#/orders/${o.id}/edit`));
+    actions.push(btn('Sửa đơn', `#/orders/${o.id}/edit`));
   }
   if (['rented', 'overdue'].includes(st)) actions.push(btn('Nhận lại & thanh toán', `#/orders/${o.id}/settle`, 'primary'));
   if (['rented', 'overdue', 'returned', 'completed', 'cancelled'].includes(st)) actions.push(btn('Sửa đơn', `#/orders/${encodeURIComponent(o.id)}/edit`));

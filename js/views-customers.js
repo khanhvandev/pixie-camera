@@ -63,7 +63,7 @@ async function viewCustomerForm(id) {
     ${id ? blacklistWarn(await blacklistCheck(c.name, c.phone)) : ''}
     <div class="grid2">
       <form class="card col" id="f"><h3>Thông tin khách</h3>
-        <label>Tên khách *<input id="name" required value="${esc(c.name)}"></label>
+        <label>Tên khách *<input id="name" autocapitalize="words" data-cap required value="${esc(c.name)}"></label>
         <label>Số điện thoại<input id="phone" type="tel" value="${esc(c.phone)}"></label>
         <label>Khách biết shop qua đâu<select id="source"><option value="">— Chọn nguồn —</option>${SOURCES.map(s => `<option ${s === c.source ? 'selected' : ''}>${s}</option>`).join('')}</select></label>
         <label>Ghi chú riêng <small class="muted">(không in lên hoá đơn)</small><textarea id="note" rows="3" placeholder="VD: khách quen, hay trả trễ, cần cọc cao…">${esc(c.note)}</textarea></label>
@@ -75,7 +75,7 @@ async function viewCustomerForm(id) {
 
   $('#f').onsubmit = async e => {
     e.preventDefault();
-    const data = { ...c, name: $('#name').value.trim(), phone: normPhone($('#phone').value), source: $('#source').value, note: $('#note').value.trim() };
+    const data = { ...c, name: capWords($('#name').value.trim()), phone: normPhone($('#phone').value), source: $('#source').value, note: $('#note').value.trim() };
     if (!data.name) return toast('Nhập tên khách.', 'err');
     if (data.phone) {
       const dup = await db.customers.where('phone').equals(data.phone).first();
